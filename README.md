@@ -108,8 +108,25 @@ npm run dev
 
 - `npm run dev` — Start Vite development server
 - `npm run build` — Build production bundle into `dist/`
-- `npm run lint` — Run ESLint across `src/` and `backend/`
+- `npm run lint` — Run ESLint across `src/`, `api/`, and `backend/`
 - `npm run preview` — Preview the production build locally
+
+## Deploying to Vercel
+
+This project is pre-configured for **single-project Vercel deployment** via [vercel.json](vercel.json) and [api/index.js](api/index.js) (serving both the Vite frontend and Express API + short-link redirects on the same domain).
+
+1. **Allow Vercel in MongoDB Atlas**
+   - In **MongoDB Atlas → Network Access → Add IP Address**, allow `0.0.0.0/0`.
+2. **Push to GitHub & Import in Vercel**
+   - Go to **Vercel → Add New Project → Import** your repository (leave **Root Directory** as `.`).
+   - [vercel.json](vercel.json) automatically configures `installCommand`, `buildCommand`, `outputDirectory` (`dist`), and rewrites for `/api/*` and `/:shortCode`.
+3. **Add Environment Variables in Vercel (Project → Settings → Environment Variables)**
+   - `MONGO_URI` = your MongoDB Atlas connection string (with database name, e.g. `/link-shortener`)
+   - *(Optional)* `BASE_URL` = your production URL (e.g. `https://your-app.vercel.app`) — if omitted, the backend builds `shortUrl` automatically from the incoming HTTPS request host.
+   - *(Optional)* `CLIENT_URL` = your production URL (e.g. `https://your-app.vercel.app`)
+   - Note: `VITE_API_URL` is **not** needed on Vercel because production builds default to `/api` on the same domain.
+4. **Deploy**
+   - Click **Deploy**. Your frontend, `/api/*` endpoints, and `https://your-app.vercel.app/<shortCode>` redirects will all work on one domain.
 
 ## Database Schema (`Url`)
 
