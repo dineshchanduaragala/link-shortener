@@ -9,17 +9,15 @@ const { redirectUrl } = require("./controllers/urlController");
 dotenv.config();
 
 const app = express();
-
-// Trust reverse proxy headers (e.g., x-forwarded-proto on Vercel)
 app.set("trust proxy", 1);
 
 const corsOrigin = process.env.CLIENT_URL?.trim();
 app.use(cors(corsOrigin ? { origin: corsOrigin } : undefined));
 app.use(express.json());
 
-// Ensure MongoDB connection is ready (important for serverless cold starts)
+// Ensure MongoDB connection before DB-backed routes (for serverless cold starts)
 app.use(async (req, res, next) => {
-  if (req.path === "/api/health" || req.path === "/") {
+  if (req.path === "/" || req.path === "/api" || req.path === "/api/health") {
     return next();
   }
   try {
@@ -37,6 +35,10 @@ app.get("/", (req, res) => {
   res.send("Link Shortener Backend Running...");
 });
 
+app.get("/api", (req, res) => {
+  res.json({ status: "ok", message: "Link Shortener API" });
+});
+
 app.get("/api/health", async (req, res) => {
   try {
     await connectDB();
@@ -46,10 +48,7 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
-// API Routes
 app.use("/api", urlRoutes);
-
-// Redirect Route (registered after API routes to avoid shadowing)
 app.get("/:shortCode", redirectUrl);
 
 const PORT = process.env.PORT || 5000;

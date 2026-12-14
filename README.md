@@ -27,11 +27,17 @@ link-shortener/
 ├── eslint.config.js                # ESLint config (React frontend + Node backend)
 ├── index.html                      # HTML entry point
 ├── package.json                    # Frontend dependencies & scripts
+├── vercel.json                     # Vercel multi-service config & rewrites
+├── vite.config.js                  # Vite config with /api dev proxy
+├── public/
+│   └── favicon.svg                 # Site favicon
 ├── src/
 │   ├── App.jsx                     # Main application state & API integration
 │   ├── App.css                     # Component & responsive styles
 │   ├── index.css                   # Base styles & layout reset
 │   ├── main.jsx                    # React root mount
+│   ├── hooks/
+│   │   └── useCopy.js              # Clipboard copy feedback hook
 │   └── components/
 │       ├── Navbar.jsx              # Top navigation bar
 │       ├── UrlForm.jsx             # URL input form & validation
@@ -106,26 +112,29 @@ npm run dev
 
 ## Available Scripts (Frontend Root)
 
-- `npm run dev` — Start Vite development server
+- `npm run dev` — Start Vite development server (proxies `/api` to `http://localhost:5000`)
 - `npm run build` — Build production bundle into `dist/`
-- `npm run lint` — Run ESLint across `src/`, `api/`, and `backend/`
+- `npm run lint` — Run ESLint across `src/` and `backend/`
 - `npm run preview` — Preview the production build locally
 
-## Deploying to Vercel
+## Deploying to Vercel (Multi-Service Project)
 
-This project is pre-configured for **single-project Vercel deployment** via [vercel.json](vercel.json) and [api/index.js](api/index.js) (serving both the Vite frontend and Express API + short-link redirects on the same domain).
+This repository is configured as a **Vercel multi-service project** in [vercel.json](vercel.json) with two services:
+- `app` (`root: "."`, `framework: "vite"`) — Serves the React frontend on `/(.*)`.
+- `backend` (`root: "backend"`, `framework: "express"`, `entrypoint: "server.js"`) — Serves `/api/(.*)` and 7-character short-link redirects `/:shortCode([A-Za-z0-9_-]{7})`.
 
 1. **Allow Vercel in MongoDB Atlas**
    - In **MongoDB Atlas → Network Access → Add IP Address**, allow `0.0.0.0/0`.
 2. **Push to GitHub & Import in Vercel**
-   - Go to **Vercel → Add New Project → Import** your repository (leave **Root Directory** as `.`).
-   - [vercel.json](vercel.json) automatically configures `installCommand`, `buildCommand`, `outputDirectory` (`dist`), and rewrites for `/api/*` and `/:shortCode`.
+   - Go to **Vercel → Add New Project → Import** your repository (leave **Root Directory** as `./` with **Services** enabled).
 3. **Add Environment Variables in Vercel (Project → Settings → Environment Variables)**
    - `MONGO_URI` = your MongoDB Atlas connection string (with database name, e.g. `/link-shortener`)
    - *(Optional)* `BASE_URL` = your production URL (e.g. `https://your-app.vercel.app`) — if omitted, the backend builds `shortUrl` automatically from the incoming HTTPS request host.
    - *(Optional)* `CLIENT_URL` = your production URL (e.g. `https://your-app.vercel.app`)
-   - Note: `VITE_API_URL` is **not** needed on Vercel because production builds default to `/api` on the same domain.
-4. **Deploy**
+   - Note: `VITE_API_URL` is **not** required because the frontend defaults to `/api` on the same domain (and proxies `/api` to `localhost:5000` during local `npm run dev`).
+4. **Test Locally with Vercel CLI (optional)**
+   - Run `vercel dev` from the root directory to run both services together locally.
+5. **Deploy**
    - Click **Deploy**. Your frontend, `/api/*` endpoints, and `https://your-app.vercel.app/<shortCode>` redirects will all work on one domain.
 
 ## Database Schema (`Url`)

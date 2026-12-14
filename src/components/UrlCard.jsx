@@ -1,17 +1,7 @@
-import { useState } from "react";
+import { useCopy } from "../hooks/useCopy";
 
 function UrlCard({ data }) {
-  const [copied, setCopied] = useState(false);
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(data.shortUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
+  const { copiedKey, copy } = useCopy();
 
   return (
     <div className="url-card">
@@ -32,8 +22,12 @@ function UrlCard({ data }) {
       </div>
 
       <div className="button-group">
-        <button type="button" className="copy-btn" onClick={copyLink}>
-          {copied ? "✓ Copied!" : "📋 Copy"}
+        <button
+          type="button"
+          className="copy-btn"
+          onClick={() => copy(data.shortUrl)}
+        >
+          {copiedKey ? "✓ Copied!" : "📋 Copy"}
         </button>
 
         <a

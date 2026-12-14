@@ -2,10 +2,11 @@ const crypto = require("crypto");
 const mongoose = require("mongoose");
 const Url = require("../models/Url");
 
+const MAX_URL_LENGTH = 2048;
 const MAX_SHORTCODE_ATTEMPTS = 5;
 
 const isValidHttpUrl = (value) => {
-  if (typeof value !== "string") return false;
+  if (typeof value !== "string" || value.length > MAX_URL_LENGTH) return false;
   try {
     const parsed = new URL(value.trim());
     return parsed.protocol === "http:" || parsed.protocol === "https:";
@@ -23,7 +24,15 @@ const buildShortUrl = (req, shortCode) => {
   return `${baseUrl}/${shortCode}`;
 };
 
-// Create Short URL
+const formatUrl = (req, url) => ({
+  _id: url._id,
+  originalUrl: url.originalUrl,
+  shortCode: url.shortCode,
+  shortUrl: buildShortUrl(req, url.shortCode),
+  clicks: url.clicks,
+  createdAt: url.createdAt,
+});
+
 exports.createShortUrl = async (req, res) => {
   try {
     const rawUrl = req.body?.originalUrl;
@@ -31,7 +40,7 @@ exports.createShortUrl = async (req, res) => {
 
     if (!isValidHttpUrl(originalUrl)) {
       return res.status(400).json({
-        message: "Please provide a valid URL starting with http:// or https://",
+        message: `Please provide a valid http:// or https:// URL (max ${MAX_URL_LENGTH} chars).`,
       });
     }
 
@@ -39,10 +48,7 @@ exports.createShortUrl = async (req, res) => {
     for (let attempt = 0; attempt < MAX_SHORTCODE_ATTEMPTS; attempt += 1) {
       const shortCode = generateShortCode();
       try {
-        url = await Url.create({
-          originalUrl,
-          shortCode,
-        });
+        url = await Url.create({ originalUrl, shortCode });
         break;
       } catch (err) {
         if (err.code === 11000 && attempt < MAX_SHORTCODE_ATTEMPTS - 1) {
@@ -52,14 +58,7 @@ exports.createShortUrl = async (req, res) => {
       }
     }
 
-    return res.status(201).json({
-      _id: url._id,
-      originalUrl: url.originalUrl,
-      shortCode: url.shortCode,
-      shortUrl: buildShortUrl(req, url.shortCode),
-      clicks: url.clicks,
-      createdAt: url.createdAt,
-    });
+    return res.status(201).json(formatUrl(req, url));
   } catch (error) {
     return res.status(500).json({
       message: error.message || "Internal server error",
@@ -67,11 +66,10 @@ exports.createShortUrl = async (req, res) => {
   }
 };
 
-// Redirect Short URL
 exports.redirectUrl = async (req, res) => {
   try {
     const { shortCode } = req.params;
-    if (!shortCode || shortCode === "favicon.ico") {
+    if (!shortCode || shortCode === "favicon.ico" || shortCode === "api") {
       return res.status(404).json({ message: "URL Not Found" });
     }
 
@@ -82,9 +80,7 @@ exports.redirectUrl = async (req, res) => {
     );
 
     if (!url) {
-      return res.status(404).json({
-        message: "URL Not Found",
-      });
+      return res.status(404).json({ message: "URL Not Found" });
     }
 
     if (!isValidHttpUrl(url.originalUrl)) {
@@ -101,20 +97,10 @@ exports.redirectUrl = async (req, res) => {
   }
 };
 
-// Get All URLs
 exports.getUrls = async (req, res) => {
   try {
     const urls = await Url.find().sort({ createdAt: -1 });
-    const formatted = urls.map((url) => ({
-      _id: url._id,
-      originalUrl: url.originalUrl,
-      shortCode: url.shortCode,
-      shortUrl: buildShortUrl(req, url.shortCode),
-      clicks: url.clicks,
-      createdAt: url.createdAt,
-    }));
-
-    return res.json(formatted);
+    return res.json(urls.map((url) => formatUrl(req, url)));
   } catch (error) {
     return res.status(500).json({
       message: error.message || "Internal server error",
@@ -122,27 +108,19 @@ exports.getUrls = async (req, res) => {
   }
 };
 
-// Delete URL
 exports.deleteUrl = async (req, res) => {
   try {
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        message: "Invalid URL ID",
-      });
+      return res.status(400).json({ message: "Invalid URL ID" });
     }
 
     const deleted = await Url.findByIdAndDelete(id);
     if (!deleted) {
-      return res.status(404).json({
-        message: "URL Not Found",
-      });
+      return res.status(404).json({ message: "URL Not Found" });
     }
 
-    return res.json({
-      message: "Deleted Successfully",
-      id,
-    });
+    return res.json({ message: "Deleted Successfully", id });
   } catch (error) {
     return res.status(500).json({
       message: error.message || "Internal server error",

@@ -9,13 +9,12 @@ import Footer from "./components/Footer";
 
 import "./App.css";
 
-const DEFAULT_API_URL = import.meta.env.PROD
-  ? "/api"
-  : "http://localhost:5000/api";
-
 const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || DEFAULT_API_URL
+  import.meta.env.VITE_API_URL || "/api"
 ).replace(/\/+$/, "");
+
+const getErrorMessage = (err, fallback) =>
+  err.response?.data?.message || fallback;
 
 function App() {
   const [urlData, setUrlData] = useState(null);
@@ -24,68 +23,67 @@ function App() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const applyUrlList = useCallback((list) => {
+  const applyUrlList = useCallback((data) => {
+    const list = Array.isArray(data) ? data : [];
     setUrlHistory(list);
-    setUrlData((prev) => {
-      if (!prev) return list[0] || null;
-      return list.find((item) => item._id === prev._id) || prev;
-    });
+    setUrlData((prev) =>
+      prev ? list.find((item) => item._id === prev._id) || prev : list[0] || null
+    );
   }, []);
 
-  const fetchUrls = useCallback(async () => {
+  useEffect(() => {
+    let cancelled = false;
+
+    axios
+      .get(`${API_BASE_URL}/urls`)
+      .then(({ data }) => {
+        if (!cancelled) applyUrlList(data);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            getErrorMessage(
+              err,
+              "Could not load saved links. Make sure the backend server is running."
+            )
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setHistoryLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [applyUrlList]);
+
+  const handleRefresh = async () => {
     try {
       setHistoryLoading(true);
-      const response = await axios.get(`${API_BASE_URL}/urls`);
-      const list = Array.isArray(response.data) ? response.data : [];
-      applyUrlList(list);
+      const { data } = await axios.get(`${API_BASE_URL}/urls`);
+      applyUrlList(data);
     } catch (err) {
       setError(
-        err.response?.data?.message ||
+        getErrorMessage(
+          err,
           "Could not load saved links. Make sure the backend server is running."
+        )
       );
     } finally {
       setHistoryLoading(false);
     }
-  }, [applyUrlList]);
-
-  useEffect(() => {
-    let ignore = false;
-
-    const loadInitialUrls = async () => {
-      try {
-        const response = await axios.get(`${API_BASE_URL}/urls`);
-        if (ignore) return;
-        const list = Array.isArray(response.data) ? response.data : [];
-        applyUrlList(list);
-      } catch (err) {
-        if (ignore) return;
-        setError(
-          err.response?.data?.message ||
-            "Could not load saved links. Make sure the backend server is running."
-        );
-      } finally {
-        if (!ignore) {
-          setHistoryLoading(false);
-        }
-      }
-    };
-
-    loadInitialUrls();
-    return () => {
-      ignore = true;
-    };
-  }, [applyUrlList]);
+  };
 
   const shortenUrl = async (originalUrl) => {
     try {
       setLoading(true);
       setError("");
 
-      const response = await axios.post(`${API_BASE_URL}/shorten`, {
+      const { data: created } = await axios.post(`${API_BASE_URL}/shorten`, {
         originalUrl,
       });
 
-      const created = response.data;
       setUrlData(created);
       setUrlHistory((prev) => [
         created,
@@ -93,7 +91,7 @@ function App() {
       ]);
       return true;
     } catch (err) {
-      setError(err.response?.data?.message || "Unable to shorten URL.");
+      setError(getErrorMessage(err, "Unable to shorten URL."));
       return false;
     } finally {
       setLoading(false);
@@ -106,16 +104,13 @@ function App() {
       await axios.delete(`${API_BASE_URL}/delete/${id}`);
       setUrlHistory((prev) => {
         const next = prev.filter((item) => item._id !== id);
-        setUrlData((current) => {
-          if (current?._id === id) {
-            return next[0] || null;
-          }
-          return current;
-        });
+        setUrlData((current) =>
+          current?._id === id ? next[0] || null : current
+        );
         return next;
       });
     } catch (err) {
-      setError(err.response?.data?.message || "Unable to delete URL.");
+      setError(getErrorMessage(err, "Unable to delete URL."));
     }
   };
 
@@ -125,7 +120,6 @@ function App() {
 
       <main className="container" id="home">
         <h1>URL Link Shortener</h1>
-
         <p className="subtitle">Convert Long URLs into Short URLs</p>
 
         <UrlForm shortenUrl={shortenUrl} loading={loading} />
@@ -152,7 +146,7 @@ function App() {
           data={urlData}
           history={urlHistory}
           historyLoading={historyLoading}
-          onRefresh={fetchUrls}
+          onRefresh={handleRefresh}
           onSelect={setUrlData}
           onDelete={deleteUrl}
         />

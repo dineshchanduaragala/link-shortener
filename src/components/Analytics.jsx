@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCopy } from "../hooks/useCopy";
 
 function Analytics({
   data,
@@ -8,19 +8,8 @@ function Analytics({
   onSelect,
   onDelete,
 }) {
-  const [copiedId, setCopiedId] = useState(null);
-
+  const { copiedKey, copy } = useCopy();
   const totalClicks = history.reduce((sum, item) => sum + (item.clicks || 0), 0);
-
-  const handleCopy = async (item) => {
-    try {
-      await navigator.clipboard.writeText(item.shortUrl);
-      setCopiedId(item._id);
-      setTimeout(() => setCopiedId(null), 2000);
-    } catch {
-      setCopiedId(null);
-    }
-  };
 
   return (
     <section className="analytics" id="analytics">
@@ -112,9 +101,9 @@ function Analytics({
                   <button
                     type="button"
                     className="small-btn copy-small-btn"
-                    onClick={() => handleCopy(item)}
+                    onClick={() => copy(item.shortUrl, item._id)}
                   >
-                    {copiedId === item._id ? "Copied!" : "Copy"}
+                    {copiedKey === item._id ? "Copied!" : "Copy"}
                   </button>
                   <button
                     type="button"
